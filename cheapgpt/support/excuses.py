@@ -119,6 +119,8 @@ class ExcuseService:
 
         outage = Outage(service, severity, days_down)
         compensation = customer.compensation()
+        if severity == "apocaliptica":
+            compensation += " (x2, por apocalipsis)"
         name = customer.name.strip().lower()
         if any(excuse.customer_name.strip().lower() == name for excuse in self._history):
             compensation += " (y otro mas, por cliente reincidente)"
