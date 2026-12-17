@@ -102,3 +102,13 @@ def test_repeat_customer_name_ignores_case_and_spaces():
         assert service.generate(customer, "chat", "leve", 0).compensation == (
             "un sticker de cheapGPT (y otro mas, por cliente reincidente)"
         )
+
+
+def test_descuento_solo_despues_de_siete_dias():
+    customer = Customer("Ana", "gratis", 1)
+
+    week = ExcuseService().generate(customer, "chat", "leve", 7)
+    long_outage = ExcuseService().generate(customer, "chat", "leve", 8)
+
+    assert week.compensation == customer.compensation()
+    assert long_outage.compensation == customer.compensation() + " + un mes de descuento"
