@@ -73,3 +73,28 @@ def test_numbers_and_most_affected_service():
     assert service.generate(ana, "chat", "leve", 0).number == 2
     service.generate(ana, "planes", "grave", 1)
     assert service.most_affected_service() == "planes"
+
+
+@pytest.mark.parametrize(
+    "plan, months, compensation",
+    [
+        ("gratis", 0, "un sticker de cheapGPT"),
+        ("gratis", 24, "un sticker de cheapGPT autografiado"),
+        ("premium_economico", 0, "una disculpa escrita a mano"),
+        ("premium_economico", 12, "un mes gratis (de un plan que ya es casi gratis)"),
+    ],
+)
+def test_apocalyptic_outage_doubles_compensation(plan, months, compensation):
+    excuse = _generate(plan, months, "chat", "apocaliptica", 2)
+    assert excuse.compensation == compensation + " (x2, por apocalipsis)"
+
+
+@pytest.mark.parametrize("severity", ["leve", "grave"])
+def test_non_apocalyptic_outage_keeps_compensation(severity):
+    excuse = _generate("gratis", 0, "chat", severity, 2)
+    assert excuse.compensation == "un sticker de cheapGPT"
+
+
+def test_apocalyptic_bonus_appears_at_end_of_excuse_text():
+    excuse = _generate("gratis", 0, "chat", "apocaliptica", 2)
+    assert excuse.text.endswith("Compensacion: un sticker de cheapGPT (x2, por apocalipsis).")
