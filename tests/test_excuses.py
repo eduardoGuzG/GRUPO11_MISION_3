@@ -73,3 +73,78 @@ def test_numbers_and_most_affected_service():
     assert service.generate(ana, "chat", "leve", 0).number == 2
     service.generate(ana, "planes", "grave", 1)
     assert service.most_affected_service() == "planes"
+
+
+@pytest.mark.parametrize(
+    "plan, months, compensation",
+    [
+        ("gratis", 0, "un sticker de cheapGPT"),
+        ("gratis", 24, "un sticker de cheapGPT autografiado"),
+        ("premium_economico", 0, "una disculpa escrita a mano"),
+        ("premium_economico", 12, "un mes gratis (de un plan que ya es casi gratis)"),
+    ],
+)
+def test_apocalyptic_outage_doubles_compensation(plan, months, compensation):
+    excuse = _generate(plan, months, "chat", "apocaliptica", 2)
+    assert excuse.compensation == compensation + " (x2, por apocalipsis)"
+
+
+@pytest.mark.parametrize("severity", ["leve", "grave"])
+def test_non_apocalyptic_outage_keeps_compensation(severity):
+    excuse = _generate("gratis", 0, "chat", severity, 2)
+    assert excuse.compensation == "un sticker de cheapGPT"
+
+
+def test_apocalyptic_bonus_appears_at_end_of_excuse_text():
+    excuse = _generate("gratis", 0, "chat", "apocaliptica", 2)
+    assert excuse.text.endswith("Compensacion: un sticker de cheapGPT (x2, por apocalipsis).")
+
+
+def test_repeat_customer_gets_extra_compensation():
+    service = ExcuseService()
+    ana = Customer(name="Ana", plan="gratis", months_as_customer=0)
+    beto = Customer(name="Beto", plan="gratis", months_as_customer=0)
+    assert service.generate(ana, "chat", "leve", 0).compensation == "un sticker de cheapGPT"
+    assert service.generate(beto, "chat", "leve", 0).compensation == "un sticker de cheapGPT"
+    assert service.generate(ana, "planes", "grave", 1).compensation == (
+        "un sticker de cheapGPT (y otro mas, por cliente reincidente)"
+    )
+
+
+def test_invalid_excuse_does_not_make_customer_repeat():
+    service = ExcuseService()
+    ana = Customer(name="Ana", plan="gratis", months_as_customer=0)
+    with pytest.raises(ValueError):
+        service.generate(ana, "chat", "catastrofica", 0)
+    assert service.generate(ana, "chat", "leve", 0).compensation == "un sticker de cheapGPT"
+
+
+def test_repeat_customer_name_ignores_case_and_spaces():
+    service = ExcuseService()
+    service.generate(Customer(name="Ana", plan="gratis", months_as_customer=0), "chat", "leve", 0)
+    for name in ("ana", "Ana "):
+        customer = Customer(name=name, plan="gratis", months_as_customer=0)
+        assert service.generate(customer, "chat", "leve", 0).compensation == (
+            "un sticker de cheapGPT (y otro mas, por cliente reincidente)"
+        )
+
+
+def test_descuento_solo_despues_de_siete_dias():
+    customer = Customer("Ana", "gratis", 1)
+
+    week = ExcuseService().generate(customer, "chat", "leve", 7)
+    long_outage = ExcuseService().generate(customer, "chat", "leve", 8)
+
+    assert week.compensation == customer.compensation()
+    assert long_outage.compensation == customer.compensation() + " + un mes de descuento"
+
+
+def test_all_compensation_bonuses_combine():
+    service = ExcuseService()
+    ana = Customer(name="Ana", plan="gratis", months_as_customer=0)
+    service.generate(ana, "chat", "leve", 0)
+    excuse = service.generate(ana, "chat", "apocaliptica", 8)
+    assert excuse.compensation == (
+        "un sticker de cheapGPT (x2, por apocalipsis)"
+        " (y otro mas, por cliente reincidente) + un mes de descuento"
+    )
